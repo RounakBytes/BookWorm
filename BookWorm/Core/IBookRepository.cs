@@ -12,6 +12,16 @@ namespace BookWorm.Core
 
         Task<List<Book>> GetBooksByCategory(string category);
 
+        Task<(List<Book> books, int totalCount)> SearchBooksAsync(
+            string searchTerm = null,
+            decimal? minPrice = null,
+            decimal? maxPrice = null,
+            int? categoryId = null,
+            int pageNumber = 1,
+            int pageSize = 10,
+            string sortBy = "title",
+            bool sortDescending = false);
+
         void AddBook(Book book);
 
         void RemoveBook(Book book);
