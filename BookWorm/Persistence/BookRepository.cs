@@ -41,6 +41,67 @@ namespace BookWorm.Persistence
                 .Add(book);
         }
 
+        public async Task<(List<Book> books, int totalCount)> SearchBooksAsync(
+            string searchTerm = null,
+            decimal? minPrice = null,
+            decimal? maxPrice = null,
+            int? categoryId = null,
+            int pageNumber = 1,
+            int pageSize = 10,
+            string sortBy = "title",
+            bool sortDescending = false)
+        {
+            var query = context.Books.Include(b => b.Category).AsQueryable();
+
+            // Apply search term filter
+            if (!string.IsNullOrWhiteSpace(searchTerm))
+            {
+                query = query.Where(b => b.Title.Contains(searchTerm));
+            }
+
+            // Apply price range filters
+            if (minPrice.HasValue)
+            {
+                query = query.Where(b => b.Price >= minPrice.Value);
+            }
+
+            if (maxPrice.HasValue)
+            {
+                query = query.Where(b => b.Price <= maxPrice.Value);
+            }
+
+            // Apply category filter
+            if (categoryId.HasValue)
+            {
+                query = query.Where(b => b.CategoryId == categoryId.Value);
+            }
+
+            // Get total count before pagination
+            var totalCount = await query.CountAsync();
+
+            // Apply sorting
+            switch (sortBy?.ToLower())
+            {
+                case "price":
+                    query = sortDescending ? query.OrderByDescending(b => b.Price) : query.OrderBy(b => b.Price);
+                    break;
+                case "category":
+                    query = sortDescending ? query.OrderByDescending(b => b.Category.ValueName) : query.OrderBy(b => b.Category.ValueName);
+                    break;
+                default:
+                    query = sortDescending ? query.OrderByDescending(b => b.Title) : query.OrderBy(b => b.Title);
+                    break;
+            }
+
+            // Apply pagination
+            var books = await query
+                .Skip((pageNumber - 1) * pageSize)
+                .Take(pageSize)
+                .ToListAsync();
+
+            return (books, totalCount);
+        }
+
         public void RemoveBook(Book book)
         {
             context.Books

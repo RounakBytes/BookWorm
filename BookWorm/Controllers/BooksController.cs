@@ -5,6 +5,7 @@ using BookWorm.Core;
 using Microsoft.AspNetCore.Mvc;
 using System.Collections.Generic;
 using System.Threading.Tasks;
+using System;
 
 namespace BookWorm.Controllers
 {
@@ -85,6 +86,86 @@ namespace BookWorm.Controllers
             await unitOfWork.CompleteAsync();
 
             return Ok(mapper.Map<Book, BookResource>(book));
+        }
+
+        [HttpGet("search")]
+        public async Task<IActionResult> SearchBooksGet(
+            [FromQuery] string searchTerm = null,
+            [FromQuery] decimal? minPrice = null,
+            [FromQuery] decimal? maxPrice = null,
+            [FromQuery] int? categoryId = null,
+            [FromQuery] int pageNumber = 1,
+            [FromQuery] int pageSize = 10,
+            [FromQuery] string sortBy = "title",
+            [FromQuery] bool sortDescending = false)
+        {
+            var searchQuery = new BookSearchQueryResource
+            {
+                SearchTerm = searchTerm,
+                MinPrice = minPrice,
+                MaxPrice = maxPrice,
+                CategoryId = categoryId,
+                PageNumber = pageNumber,
+                PageSize = pageSize,
+                SortBy = sortBy,
+                SortDescending = sortDescending
+            };
+
+            return await SearchBooksInternal(searchQuery);
+        }
+
+        [HttpPost("search")]
+        public async Task<IActionResult> SearchBooks([FromBody] BookSearchQueryResource searchQuery)
+        {
+            return await SearchBooksInternal(searchQuery);
+        }
+
+        private async Task<IActionResult> SearchBooksInternal(BookSearchQueryResource searchQuery)
+        {
+            if (!ModelState.IsValid)
+                return BadRequest(ModelState);
+
+            // Validate price range
+            if (searchQuery.MinPrice.HasValue && searchQuery.MaxPrice.HasValue && 
+                searchQuery.MinPrice > searchQuery.MaxPrice)
+            {
+                ModelState.AddModelError("PriceRange", "Minimum price cannot be greater than maximum price");
+                return BadRequest(ModelState);
+            }
+
+            try
+            {
+                var (books, totalCount) = await repository.SearchBooksAsync(
+                    searchQuery.SearchTerm,
+                    searchQuery.MinPrice,
+                    searchQuery.MaxPrice,
+                    searchQuery.CategoryId,
+                    searchQuery.PageNumber,
+                    searchQuery.PageSize,
+                    searchQuery.SortBy,
+                    searchQuery.SortDescending);
+
+                var bookResources = mapper.Map<List<Book>, List<BookResource>>(books);
+                
+                var totalPages = (int)Math.Ceiling((double)totalCount / searchQuery.PageSize);
+                
+                var result = new BookSearchResultResource
+                {
+                    Books = bookResources,
+                    TotalCount = totalCount,
+                    PageNumber = searchQuery.PageNumber,
+                    PageSize = searchQuery.PageSize,
+                    TotalPages = totalPages,
+                    HasNextPage = searchQuery.PageNumber < totalPages,
+                    HasPreviousPage = searchQuery.PageNumber > 1
+                };
+
+                return Ok(result);
+            }
+            catch (Exception ex)
+            {
+                return StatusCode(500, new { message = "An error occurred while searching books", details = ex.Message });
+            }
         }
 
         [HttpDelete("{id}")]
