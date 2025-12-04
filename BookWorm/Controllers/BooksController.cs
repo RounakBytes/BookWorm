@@ -125,12 +125,20 @@ namespace BookWorm.Controllers
             if (!ModelState.IsValid)
                 return BadRequest(ModelState);
 
-            // Validate price range
-            if (searchQuery.MinPrice.HasValue && searchQuery.MaxPrice.HasValue && 
+            if (searchQuery.MinPrice.HasValue && searchQuery.MaxPrice.HasValue &&
                 searchQuery.MinPrice > searchQuery.MaxPrice)
             {
                 ModelState.AddModelError("PriceRange", "Minimum price cannot be greater than maximum price");
                 return BadRequest(ModelState);
+            }
+
+            if (!string.IsNullOrEmpty(searchQuery.SearchTerm))
+            {
+                searchQuery.SearchTerm = searchQuery.SearchTerm.Trim().ToLower();
+                if (searchQuery.SearchTerm.Length < 3)
+                {
+                    return BadRequest("Search term must be at least 3 characters long");
+                }
             }
 
             try
@@ -164,7 +172,7 @@ namespace BookWorm.Controllers
             }
             catch (Exception ex)
             {
-                return StatusCode(500, new { message = "An error occurred while searching books", details = ex.Message });
+                return StatusCode(500, new { message = "An unexpected error occurred during book search operation", details = ex.Message });
             }
         }
 
