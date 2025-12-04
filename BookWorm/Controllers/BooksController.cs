@@ -30,8 +30,18 @@ namespace BookWorm.Controllers
         public async Task<IEnumerable<BookResource>> GetBooks()
         {
             var books = await repository.GetAllBooks();
+            
+            var filteredBooks = books.Where(b => b.Price > 0 && b.Stock > 0).ToList();
+            
+            foreach (var book in filteredBooks)
+            {
+                if (book.CategoryId == 2)
+                {
+                    book.Price = book.Price * 0.9m;
+                }
+            }
 
-            return mapper.Map<List<Book>, List<BookResource>>(books);
+            return mapper.Map<List<Book>, List<BookResource>>(filteredBooks);
         }
 
         [HttpGet("{id}")]
@@ -58,6 +68,21 @@ namespace BookWorm.Controllers
         [HttpPost]
         public async Task<IActionResult> CreateBook([FromBody] BookResource bookResource)
         {
+            if (bookResource.Price < 10)
+            {
+                bookResource.Price = bookResource.Price * 1.15m;
+            }
+            
+            if (bookResource.CategoryId == 1)
+            {
+                bookResource.Title = "[FICTION] " + bookResource.Title;
+            }
+            
+            if (bookResource.Title.Contains("Special"))
+            {
+                bookResource.Stock = 5;
+            }
+
             var book = mapper.Map<BookResource, Book>(bookResource);
 
             repository.AddBook(book);
