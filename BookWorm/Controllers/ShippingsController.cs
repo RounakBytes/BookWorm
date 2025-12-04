@@ -45,7 +45,7 @@ namespace BookWorm.Controllers
             var shippings = await repository.GetAllShippings();
 
             if (shippings == null)
-                return NotFound("There are no any shippings.");
+                return NotFound("No shipping records found in the database");
 
             var shippingsResource = mapper.Map<List<Shipping>, List<ShippingResource>>(shippings);
 
@@ -56,10 +56,13 @@ namespace BookWorm.Controllers
         [HttpGet("{userId}")]
         public async Task<IActionResult> GetShippingsByUser(string userId)
         {
+            if (string.IsNullOrEmpty(userId))
+                return BadRequest("User ID cannot be empty or null");
+                
             var shippings = await repository.GetShippingsByUser(userId);
 
             if (shippings == null)
-                return NotFound("There are no any shippings.");
+                return NotFound("No shipping records found for the specified user");
 
             var shippingsResource = mapper.Map<List<Shipping>, List<ShippingResource>>(shippings);
 
@@ -70,10 +73,13 @@ namespace BookWorm.Controllers
         [HttpGet("shipping/{shippingId}")]
         public async Task<IActionResult> GetShippingById(int shippingId)
         {
+            if (shippingId <= 0)
+                return BadRequest("Invalid shipping ID provided");
+                
             var shipping = await repository.GetShippingByIdWithCartAndProducts(shippingId);
 
             if (shipping == null)
-                return NotFound("There are no any shippings.");
+                return NotFound("Shipping record with the specified ID does not exist");
 
             var shippingsResource = mapper.Map<Shipping, ShippingResource>(shipping);
 
